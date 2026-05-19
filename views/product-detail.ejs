@@ -1,0 +1,94 @@
+<div class="products-page">
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start;">
+        <div class="product-image" style="height: 400px; border-radius: var(--radius);">
+            <div class="placeholder-img" style="font-size: 8rem;"><i class="fas fa-<%= product.icon || 'box' %>"></i></div>
+            <% if (product.is_student_bundle) { %>
+                <span class="bundle-badge"><i class="fas fa-gift"></i> Student Bundle</span>
+            <% } %>
+            <% if (product.bundle_discount > 0) { %>
+                <span class="discount-badge">-<%= product.bundle_discount %>%</span>
+            <% } %>
+        </div>
+
+        <div>
+            <span class="product-category"><%= product.category_name %></span>
+            <h1 style="font-size: 2rem; margin-bottom: 12px;"><%= product.name %></h1>
+            <p style="color: var(--gray); margin-bottom: 24px; font-size: 1.1rem;"><%= product.description %></p>
+
+            <div class="product-price" style="font-size: 2rem; margin-bottom: 24px;">
+                <% if (product.bundle_discount > 0) { %>
+                    <span class="original">N$<%= product.price.toFixed(2) %></span>
+                    N$<%= (product.price * (1 - product.bundle_discount/100)).toFixed(2) %>
+                <% } else { %>
+                    N$<%= product.price.toFixed(2) %>
+                <% } %>
+            </div>
+
+            <div class="stock-status <%= product.stock > 10 ? 'in-stock' : product.stock > 0 ? 'low-stock' : 'out-stock' %>" style="margin-bottom: 24px; font-size: 1rem;">
+                <i class="fas fa-<%= product.stock > 10 ? 'check-circle' : product.stock > 0 ? 'exclamation-circle' : 'times-circle' %>"></i>
+                <%= product.stock > 10 ? `${product.stock} items in stock` : product.stock > 0 ? `Only ${product.stock} left - order soon!` : 'Currently out of stock' %>
+            </div>
+
+            <div style="display: flex; gap: 12px; margin-bottom: 24px;">
+                <div class="quantity-control" style="border: 2px solid var(--gray-light); border-radius: var(--radius-sm); padding: 4px;">
+                    <button onclick="adjustQuantity(-1)"><i class="fas fa-minus"></i></button>
+                    <span id="quantity" style="min-width: 40px;">1</span>
+                    <button onclick="adjustQuantity(1)"><i class="fas fa-plus"></i></button>
+                </div>
+                <button class="btn btn-primary" style="flex: 1; justify-content: center;" onclick="addToCart(<%= product.id %>)" <%= product.stock === 0 ? 'disabled' : '' %>>
+                    <i class="fas fa-cart-plus"></i> Add to Cart
+                </button>
+            </div>
+
+            <div style="background: var(--gray-lighter); padding: 20px; border-radius: var(--radius-sm); margin-bottom: 16px;">
+                <h4 style="margin-bottom: 12px;"><i class="fas fa-truck"></i> Delivery Information</h4>
+                <p style="font-size: 0.9rem; color: var(--gray);">
+                    <i class="fas fa-check-circle" style="color: var(--success);"></i> Free delivery on orders over N$500<br>
+                    <i class="fas fa-check-circle" style="color: var(--success);"></i> Same-day order consolidation<br>
+                    <i class="fas fa-check-circle" style="color: var(--success);"></i> 2-3 day delivery to campus
+                </p>
+            </div>
+
+            <a href="/products" class="btn btn-outline" style="color: var(--primary); border-color: var(--primary);">
+                <i class="fas fa-arrow-left"></i> Back to Products
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentQuantity = 1;
+
+function adjustQuantity(delta) {
+    currentQuantity = Math.max(1, Math.min(<%= product.stock %>, currentQuantity + delta));
+    document.getElementById('quantity').textContent = currentQuantity;
+}
+
+function addToCart(productId) {
+    fetch('/api/cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, quantity: currentQuantity })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.message) {
+            showToast(data.message, 'success');
+            updateCartBadge();
+        } else {
+            showToast(data.error || 'Failed to add to cart', 'error');
+        }
+    })
+    .catch(() => showToast('Please login to add items to cart', 'warning'));
+}
+
+function updateCartBadge() {
+    fetch('/api/cart')
+        .then(res => res.json())
+        .then(data => {
+            const badge = document.getElementById('cartBadge');
+            if (badge) badge.textContent = data.count || 0;
+        })
+        .catch(() => {});
+}
+</script>

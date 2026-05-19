@@ -1,0 +1,131 @@
+<div class="products-page">
+    <h1 class="section-title"><i class="fas fa-store"></i> Our Products</h1>
+
+    <div class="filters">
+        <div class="search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" id="searchInput" placeholder="Search products..." value="<%= searchQuery || '' %>">
+        </div>
+        <select class="filter-select" id="categoryFilter">
+            <option value="">All Categories</option>
+            <% categories.forEach(cat => { %>
+                <option value="<%= cat.id %>" <%= selectedCategory == cat.id ? 'selected' : '' %>><%= cat.name %></option>
+            <% }) %>
+        </select>
+        <select class="filter-select" id="sortFilter">
+            <option value="">Sort by</option>
+            <option value="price_asc" <%= sortOption === 'price_asc' ? 'selected' : '' %>>Price: Low to High</option>
+            <option value="price_desc" <%= sortOption === 'price_desc' ? 'selected' : '' %>>Price: High to Low</option>
+            <option value="name" <%= sortOption === 'name' ? 'selected' : '' %>>Name</option>
+        </select>
+    </div>
+
+    <div class="products-grid" id="productsGrid">
+        <% products.forEach(product => { %>
+            <div class="product-card" data-product-id="<%= product.id %>">
+                <div class="product-image">
+                    <div class="placeholder-img"><i class="fas fa-<%= product.icon || 'box' %>"></i></div>
+                    <% if (product.is_student_bundle) { %>
+                        <span class="bundle-badge"><i class="fas fa-gift"></i> Student Bundle</span>
+                    <% } %>
+                    <% if (product.bundle_discount > 0) { %>
+                        <span class="discount-badge">-<%= product.bundle_discount %>%</span>
+                    <% } %>
+                </div>
+                <div class="product-info">
+                    <span class="product-category"><%= product.category_name %></span>
+                    <h3 class="product-name"><%= product.name %></h3>
+                    <p class="product-description"><%= product.description %></p>
+                    <div class="product-footer">
+                        <div class="product-price">
+                            <% if (product.bundle_discount > 0) { %>
+                                <span class="original">N$<%= product.price.toFixed(2) %></span>
+                                N$<%= (product.price * (1 - product.bundle_discount/100)).toFixed(2) %>
+                            <% } else { %>
+                                N$<%= product.price.toFixed(2) %>
+                            <% } %>
+                        </div>
+                        <button class="btn-add-cart" onclick="addToCart(<%= product.id %>)" <%= product.stock === 0 ? 'disabled' : '' %>>
+                            <i class="fas fa-cart-plus"></i>
+                        </button>
+                    </div>
+                    <div class="stock-status <%= product.stock > 10 ? 'in-stock' : product.stock > 0 ? 'low-stock' : 'out-stock' %>">
+                        <i class="fas fa-<%= product.stock > 10 ? 'check-circle' : product.stock > 0 ? 'exclamation-circle' : 'times-circle' %>"></i>
+                        <%= product.stock > 10 ? 'In Stock' : product.stock > 0 ? `Only ${product.stock} left` : 'Out of Stock' %>
+                    </div>
+                </div>
+            </div>
+        <% }) %>
+    </div>
+
+    <% if (products.length === 0) { %>
+        <div class="text-center" style="padding: 60px;">
+            <i class="fas fa-search" style="font-size: 3rem; color: var(--gray-light); margin-bottom: 16px;"></i>
+            <h3>No products found</h3>
+            <p style="color: var(--gray);">Try adjusting your search or filters</p>
+        </div>
+    <% } %>
+</div>
+
+<script>
+function addToCart(productId) {
+    fetch('/api/cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId, quantity: 1 })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.message) {
+            showToast(data.message, 'success');
+            updateCartBadge();
+        } else {
+            showToast(data.error || 'Failed to add to cart', 'error');
+        }
+    })
+    .catch(() => showToast('Please login to add items to cart', 'warning'));
+}
+
+function updateCartBadge() {
+    fetch('/api/cart')
+        .then(res => res.json())
+        .then(data => {
+            const badge = document.getElementById('cartBadge');
+            if (badge) badge.textContent = data.count || 0;
+        })
+        .catch(() => {});
+}
+
+// Filter handlers
+document.getElementById('searchInput').addEventListener('input', debounce(applyFilters, 300));
+document.getElementById('categoryFilter').addEventListener('change', applyFilters);
+document.getElementById('sortFilter').addEventListener('change', applyFilters);
+
+function applyFilters() {
+    const search = document.getElementById('searchInput').value;
+    const category = document.getElementById('categoryFilter').value;
+    const sort = document.getElementById('sortFilter').value;
+
+    const params = new URLSearchParams();
+    if (search) params.append('search', search);
+    if (category) params.append('category', category);
+    if (sort) params.append('sort', sort);
+
+    window.location.href = '/products?' + params.toString();
+}
+
+function debounce(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+        const later = () => {
+            clearTimeout(timeout);
+            func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+    };
+}
+
+// Update cart badge on load
+updateCartBadge();
+</script>

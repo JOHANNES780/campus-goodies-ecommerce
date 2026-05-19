@@ -1,0 +1,383 @@
+<div class="dashboard">
+    <div class="dashboard-header">
+        <h1><i class="fas fa-tachometer-alt"></i> Dashboard</h1>
+        <p>Welcome back, <%= user.username %>! Manage your orders and account here.</p>
+    </div>
+
+    <div class="dashboard-grid">
+        <aside class="sidebar">
+            <ul class="sidebar-menu">
+                <li><a href="#overview" class="active" onclick="showSection('overview')"><i class="fas fa-home"></i> Overview</a></li>
+                <li><a href="#orders" onclick="showSection('orders')"><i class="fas fa-box"></i> My Orders</a></li>
+                <li><a href="#cart" onclick="showSection('cart')"><i class="fas fa-shopping-cart"></i> Shopping Cart</a></li>
+                <li><a href="#profile" onclick="showSection('profile')"><i class="fas fa-user"></i> Profile</a></li>
+                <li><a href="#notifications" onclick="showSection('notifications')"><i class="fas fa-bell"></i> Notifications</a></li>
+            </ul>
+        </aside>
+
+        <div class="dashboard-content">
+            <!-- Overview Section -->
+            <div id="overview-section" class="section-content">
+                <h2 style="margin-bottom: 20px;">Overview</h2>
+                <div class="stats-grid" id="statsGrid">
+                    <div class="stat-card">
+                        <h4>Total Orders</h4>
+                        <div class="value" id="totalOrders">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <h4>Pending Orders</h4>
+                        <div class="value" id="pendingOrders">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <h4>Cart Items</h4>
+                        <div class="value" id="cartItems">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <h4>Savings</h4>
+                        <div class="value" id="totalSavings">N$0.00</div>
+                    </div>
+                </div>
+                <div style="background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: white; padding: 30px; border-radius: var(--radius); margin-top: 20px;">
+                    <h3 style="margin-bottom: 12px;"><i class="fas fa-gift"></i> Special Offer</h3>
+                    <p>Order today and get same-day consolidation! All your orders placed today will be grouped into a single delivery with one tracking number.</p>
+                    <a href="/products" class="btn btn-white" style="margin-top: 16px;"><i class="fas fa-shopping-bag"></i> Shop Now</a>
+                </div>
+            </div>
+
+            <!-- Orders Section -->
+            <div id="orders-section" class="section-content hidden">
+                <h2 style="margin-bottom: 20px;"><i class="fas fa-box"></i> My Orders</h2>
+                <div id="ordersList"></div>
+            </div>
+
+            <!-- Cart Section -->
+            <div id="cart-section" class="section-content hidden">
+                <h2 style="margin-bottom: 20px;"><i class="fas fa-shopping-cart"></i> Shopping Cart</h2>
+                <div id="cartContent"></div>
+            </div>
+
+            <!-- Profile Section -->
+            <div id="profile-section" class="section-content hidden">
+                <h2 style="margin-bottom: 20px;"><i class="fas fa-user"></i> Profile Settings</h2>
+                <form id="profileForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Username</label>
+                            <input type="text" value="<%= user.username %>" disabled style="background: var(--gray-lighter);">
+                        </div>
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" value="<%= user.email %>" disabled style="background: var(--gray-lighter);">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="profileFullName">Full Name</label>
+                        <input type="text" id="profileFullName" placeholder="Your full name">
+                    </div>
+                    <div class="form-group">
+                        <label for="profilePhone">Phone</label>
+                        <input type="tel" id="profilePhone" placeholder="+264 XX XXX XXXX">
+                    </div>
+                    <div class="form-group">
+                        <label for="profileUniversity">University</label>
+                        <input type="text" id="profileUniversity" placeholder="Your university">
+                    </div>
+                    <div class="form-group">
+                        <label for="profileAddress">Delivery Address</label>
+                        <textarea id="profileAddress" rows="3" placeholder="Your delivery address"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Save Changes</button>
+                </form>
+            </div>
+
+            <!-- Notifications Section -->
+            <div id="notifications-section" class="section-content hidden">
+                <h2 style="margin-bottom: 20px;"><i class="fas fa-bell"></i> Notifications</h2>
+                <div id="notificationsList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentSection = 'overview';
+
+function showSection(section) {
+    document.querySelectorAll('.section-content').forEach(el => el.classList.add('hidden'));
+    document.getElementById(section + '-section').classList.remove('hidden');
+    document.querySelectorAll('.sidebar-menu a').forEach(el => el.classList.remove('active'));
+    document.querySelector(`a[href="#${section}"]`).classList.add('active');
+    currentSection = section;
+
+    if (section === 'orders') loadOrders();
+    if (section === 'cart') loadCart();
+    if (section === 'notifications') loadNotifications();
+}
+
+async function loadOrders() {
+    const container = document.getElementById('ordersList');
+    container.innerHTML = '<div class="spinner"></div>';
+
+    try {
+        const response = await fetch('/api/orders');
+        const data = await response.json();
+
+        if (data.orders.length === 0) {
+            container.innerHTML = `
+                <div class="empty-cart">
+                    <i class="fas fa-box-open"></i>
+                    <h3>No orders yet</h3>
+                    <p>Start shopping to see your orders here!</p>
+                    <a href="/products" class="btn btn-primary mt-2"><i class="fas fa-shopping-bag"></i> Browse Products</a>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = data.orders.map(order => `
+            <div class="order-card">
+                <div class="order-header">
+                    <span class="order-number">${order.order_number}</span>
+                    <span class="order-status status-${order.status}">${order.status}</span>
+                </div>
+                <div class="order-details">
+                    <div class="order-detail-item">
+                        <label>Date</label>
+                        <span>${new Date(order.created_at).toLocaleDateString()}</span>
+                    </div>
+                    <div class="order-detail-item">
+                        <label>Items</label>
+                        <span>${order.item_count} items</span>
+                    </div>
+                    <div class="order-detail-item">
+                        <label>Total</label>
+                        <span>N$${order.total_amount.toFixed(2)}</span>
+                    </div>
+                    <div class="order-detail-item">
+                        <label>Delivery Fee</label>
+                        <span>${order.free_delivery_eligible ? '<span style="color: var(--success);">FREE</span>' : 'N$' + order.delivery_fee.toFixed(2)}</span>
+                    </div>
+                    <div class="order-detail-item">
+                        <label>Payment</label>
+                        <span>${order.payment_status}</span>
+                    </div>
+                </div>
+                ${order.consolidated_order_id ? `
+                    <div class="consolidated-badge">
+                        <i class="fas fa-boxes"></i> Consolidated Order
+                    </div>
+                ` : ''}
+                <div style="margin-top: 16px; display: flex; gap: 12px;">
+                    <a href="/api/orders/${order.id}/track" class="btn btn-outline" style="font-size: 0.9rem; padding: 8px 16px;">
+                        <i class="fas fa-map-marker-alt"></i> Track Order
+                    </a>
+                    ${order.payment_status === 'pending' ? `
+                        <button class="btn btn-primary" style="font-size: 0.9rem; padding: 8px 16px;" onclick="payOrder(${order.id})">
+                            <i class="fas fa-credit-card"></i> Pay Now
+                        </button>
+                    ` : ''}
+                </div>
+            </div>
+        `).join('');
+
+        document.getElementById('totalOrders').textContent = data.orders.length;
+        document.getElementById('pendingOrders').textContent = data.orders.filter(o => o.status === 'pending').length;
+    } catch (error) {
+        container.innerHTML = '<p style="color: var(--danger);">Failed to load orders</p>';
+    }
+}
+
+async function loadCart() {
+    const container = document.getElementById('cartContent');
+    container.innerHTML = '<div class="spinner"></div>';
+
+    try {
+        const response = await fetch('/api/cart');
+        const data = await response.json();
+
+        document.getElementById('cartItems').textContent = data.count || 0;
+
+        if (data.items.length === 0) {
+            container.innerHTML = `
+                <div class="empty-cart">
+                    <i class="fas fa-shopping-cart"></i>
+                    <h3>Your cart is empty</h3>
+                    <p>Add some items to get started!</p>
+                    <a href="/products" class="btn btn-primary mt-2"><i class="fas fa-shopping-bag"></i> Browse Products</a>
+                </div>
+            `;
+            return;
+        }
+
+        const deliveryFee = data.total >= 500 ? 0 : 45;
+        const finalTotal = data.total + deliveryFee;
+
+        container.innerHTML = `
+            <div class="cart-items">
+                ${data.items.map(item => `
+                    <div class="cart-item" data-cart-id="${item.id}">
+                        <div class="cart-item-image">
+                            <div class="placeholder-img"><i class="fas fa-box"></i></div>
+                        </div>
+                        <div class="cart-item-details">
+                            <h4>${item.name}</h4>
+                            <span class="price">N$${(item.discounted_price || item.price).toFixed(2)} each</span>
+                        </div>
+                        <div class="quantity-control">
+                            <button onclick="updateQuantity(${item.id}, ${item.quantity - 1})"><i class="fas fa-minus"></i></button>
+                            <span>${item.quantity}</span>
+                            <button onclick="updateQuantity(${item.id}, ${item.quantity + 1})"><i class="fas fa-plus"></i></button>
+                        </div>
+                        <div class="cart-item-total">N$${((item.discounted_price || item.price) * item.quantity).toFixed(2)}</div>
+                        <button class="btn-remove" onclick="removeFromCart(${item.id})"><i class="fas fa-trash"></i></button>
+                    </div>
+                `).join('')}
+            </div>
+            <div class="cart-summary">
+                <h3>Order Summary</h3>
+                ${data.total >= 500 ? `
+                    <div class="free-delivery-notice">
+                        <i class="fas fa-check-circle"></i> You qualify for FREE delivery!
+                    </div>
+                ` : `
+                    <div class="nearly-free-delivery">
+                        <i class="fas fa-info-circle"></i> Add N$${(500 - data.total).toFixed(2)} more for FREE delivery
+                    </div>
+                `}
+                <div class="summary-row">
+                    <span>Subtotal</span>
+                    <span>N$${data.total.toFixed(2)}</span>
+                </div>
+                <div class="summary-row">
+                    <span>Delivery Fee</span>
+                    <span>${deliveryFee === 0 ? '<span style="color: var(--success);">FREE</span>' : 'N$' + deliveryFee.toFixed(2)}</span>
+                </div>
+                <div class="summary-row total">
+                    <span>Total</span>
+                    <span>N$${finalTotal.toFixed(2)}</span>
+                </div>
+                <button class="btn btn-primary btn-full mt-2" onclick="showCheckout()">
+                    <i class="fas fa-credit-card"></i> Proceed to Checkout
+                </button>
+            </div>
+        `;
+    } catch (error) {
+        container.innerHTML = '<p style="color: var(--danger);">Failed to load cart</p>';
+    }
+}
+
+async function loadNotifications() {
+    const container = document.getElementById('notificationsList');
+    try {
+        const response = await fetch('/api/notifications');
+        const data = await response.json();
+
+        container.innerHTML = data.notifications.map(notif => `
+            <div style="background: var(--gray-lighter); padding: 16px; border-radius: var(--radius-sm); margin-bottom: 12px; border-left: 4px solid var(--primary);">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h4 style="margin-bottom: 4px;">${notif.message}</h4>
+                    <span style="font-size: 0.8rem; color: var(--gray);">${new Date(notif.created_at).toLocaleDateString()}</span>
+                </div>
+                <p style="font-size: 0.85rem; color: var(--gray);">Order: ${notif.order_number}</p>
+            </div>
+        `).join('') || '<p style="color: var(--gray);">No notifications yet</p>';
+    } catch (error) {
+        container.innerHTML = '<p style="color: var(--danger);">Failed to load notifications</p>';
+    }
+}
+
+async function updateQuantity(cartId, quantity) {
+    if (quantity < 1) return;
+    try {
+        const response = await fetch(`/api/cart/${cartId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ quantity })
+        });
+        if (response.ok) loadCart();
+    } catch (error) {}
+}
+
+async function removeFromCart(cartId) {
+    try {
+        const response = await fetch(`/api/cart/${cartId}`, { method: 'DELETE' });
+        if (response.ok) {
+            showToast('Item removed from cart', 'success');
+            loadCart();
+            updateCartBadge();
+        }
+    } catch (error) {}
+}
+
+function showCheckout() {
+    // Simple checkout simulation
+    const address = prompt('Enter delivery address:');
+    if (!address) return;
+
+    const paymentMethod = confirm('Pay with Card? (Cancel for Mobile Payment)') ? 'card' : 'mobile';
+
+    fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentMethod, shippingAddress: address })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.order) {
+            showToast(data.message, 'success');
+            if (data.order.consolidated) {
+                showToast('Your order has been consolidated with other same-day orders!', 'success');
+            }
+            loadCart();
+            loadOrders();
+        } else {
+            showToast(data.error || 'Checkout failed', 'error');
+        }
+    })
+    .catch(() => showToast('Checkout failed', 'error'));
+}
+
+function payOrder(orderId) {
+    const paymentMethod = confirm('Pay with Card? (Cancel for Mobile Payment)') ? 'card' : 'mobile';
+    const cardNumber = paymentMethod === 'card' ? prompt('Enter card number (demo: 1234567890123):') : null;
+    const mobileNumber = paymentMethod === 'mobile' ? prompt('Enter mobile number:') : null;
+
+    fetch('/api/payments/process', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId, paymentMethod, cardNumber, mobileNumber })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            showToast('Payment successful!', 'success');
+            loadOrders();
+        } else {
+            showToast(data.message || 'Payment failed', 'error');
+        }
+    })
+    .catch(() => showToast('Payment processing failed', 'error'));
+}
+
+// Profile form
+document.getElementById('profileForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+        const response = await fetch('/api/auth/profile', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                fullName: document.getElementById('profileFullName').value,
+                phone: document.getElementById('profilePhone').value,
+                university: document.getElementById('profileUniversity').value,
+                address: document.getElementById('profileAddress').value
+            })
+        });
+        if (response.ok) showToast('Profile updated successfully!', 'success');
+    } catch (error) {}
+});
+
+// Load initial data
+loadOrders();
+updateCartBadge();
+</script>
